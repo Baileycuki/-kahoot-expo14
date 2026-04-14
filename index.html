@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Kahoot · Expo 14</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #0F1E2D; color: #fff;
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 16px;
+}
+.screen { width: 100%; max-width: 500px; display: none; flex-direction: column; align-items: center; gap: 14px; }
+.screen.active { display: flex; }
+.logo { font-size: 2.6rem; font-weight: 900; letter-spacing: -1px; }
+.logo span { color: #14B8A6; }
+.card { background: #1C2B3A; border-radius: 18px; padding: 20px; width: 100%; }
+input[type=text] {
+  width: 100%; padding: 15px 18px; border-radius: 12px;
+  border: 2px solid #0D9488; background: #0F1E2D; color: #fff;
+  font-size: 1.1rem; outline: none; text-align: center;
+}
+input[type=text]:focus { border-color: #14B8A6; }
+input[type=text]::placeholder { color: #475569; }
+.btn {
+  width: 100%; padding: 16px; border-radius: 14px; border: none;
+  font-size: 1.1rem; font-weight: 700; cursor: pointer; transition: transform .1s;
+}
+.btn:active { transform: scale(.97); }
+.btn-teal  { background: #0D9488; color: #fff; }
+.btn-navy  { background: #2C3E50; color: #fff; }
+.btn-ghost { background: transparent; color: #64748B; font-size: .9rem; border: 1px solid #2C3E50; padding: 10px; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* Timer */
+.timer-wrap { position: relative; width: 76px; height: 76px; flex-shrink: 0; }
+.timer-wrap svg { position: absolute; top:0; left:0; transform: rotate(-90deg); }
+.timer-num { position: absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:1.8rem; font-weight:900; }
+.urgent .timer-num { color:#F96167; animation: pulse .4s infinite alternate; }
+@keyframes pulse { to { transform: scale(1.15); } }
+
+.q-meta { color:#475569; font-size:.85rem; }
+.q-box { background:#1C2B3A; border-radius:16px; padding:22px 18px; font-size:1.15rem; font-weight:600; line-height:1.5; text-align:center; width:100%; }
+.progress { width:100%; height:5px; background:#1C2B3A; border-radius:4px; }
+.progress-fill { height:5px; background:#0D9488; border-radius:4px; transition:width .4s; }
+
+.options { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; }
+.opt {
+  padding: 18px 10px; border-radius: 14px; border: none;
+  font-size: 1rem; font-weight: 700; color: #fff; cursor: pointer;
+  transition: transform .1s; line-height: 1.35; min-height: 76px;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+}
+.opt:active:not(:disabled) { transform: scale(.95); }
+.opt:disabled { opacity: .6; cursor: default; }
+.opt.correct { background: #065F46 !important; outline: 3px solid #10B981; }
+.opt.wrong   { background: #7F1D1D !important; outline: 3px solid #EF4444; }
+.c0 { background: #065A82; }
+.c1 { background: #7C2D52; }
+.c2 { background: #0D9488; }
+.c3 { background: #1D4ED8; }
+
+.feedback { width:100%; padding:14px 18px; border-radius:12px; font-size:1rem; font-weight:600; text-align:center; display:none; }
+.feedback.show { display:block; }
+.fb-ok   { background:#064E3B; color:#6EE7B7; }
+.fb-fail { background:#7F1D1D; color:#FCA5A5; }
+
+.pts-pop { font-size:2.8rem; font-weight:900; color:#14B8A6; animation:popIn .35s ease; }
+@keyframes popIn { from{transform:scale(0);opacity:0} to{transform:scale(1);opacity:1} }
+.sub  { color:#475569; font-size:.9rem; text-align:center; }
+.big  { font-size:2rem; font-weight:900; text-align:center; }
+.teal { color:#14B8A6; }
+
+.player-chip { background:#2C3E50; border-radius:20px; padding:6px 14px; font-size:.9rem; display:inline-block; margin:3px; }
+.lb-row { display:flex; align-items:center; gap:12px; background:#1C2B3A; border-radius:12px; padding:13px 16px; width:100%; }
+.lb-rank { font-size:1.5rem; width:34px; text-align:center; flex-shrink:0; }
+.lb-name { flex:1; font-size:1rem; font-weight:600; }
+.lb-pts  { font-size:1rem; font-weight:700; color:#14B8A6; }
+
+.spinner { width:36px; height:36px; border:4px solid #2C3E50; border-top-color:#0D9488; border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- JOIN -->
+<div id="s-join" class="screen active">
+  <div class="logo">K<span>!</span>AHOOT</div>
+  <p class="sub">Expo #14 · Derecho Administrativo</p>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px;text-align:center">
+    <p style="color:#94A3B8;font-size:.95rem">Escribe tu nombre para jugar</p>
+    <input type="text" id="nameIn" placeholder="Tu nombre" maxlength="20"/>
+    <button class="btn btn-teal" id="joinBtn" onclick="joinGame()">ENTRAR →</button>
+  </div>
+  <button class="btn btn-ghost" onclick="hostMode()">Soy el expositor (modo host)</button>
+</div>
+
+<!-- LOBBY HOST -->
+<div id="s-lobby" class="screen">
+  <div class="logo">K<span>!</span>AHOOT</div>
+  <p class="sub">Comparte esta página — todos entran con su cel</p>
+  <div class="card" style="text-align:center">
+    <p style="color:#475569;font-size:.85rem;margin-bottom:10px">Jugadores conectados</p>
+    <div id="lobbyPlayers" style="min-height:40px;display:flex;flex-wrap:wrap;justify-content:center"></div>
+  </div>
+  <button class="btn btn-teal" id="startBtn" onclick="startGame()">▶  INICIAR JUEGO</button>
+  <p class="sub" style="font-size:.8rem">Cuando inicies, todos verán la primera pregunta automáticamente</p>
+</div>
+
+<!-- WAIT -->
+<div id="s-wait" class="screen">
+  <div class="logo">K<span>!</span>AHOOT</div>
+  <div class="card" style="text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center">
+    <p style="font-size:1.2rem;font-weight:700">✅ ¡Conectado!</p>
+    <p id="waitName" style="color:#14B8A6;font-size:1.1rem;font-weight:700"></p>
+    <p style="color:#475569;font-size:.9rem">Espera a que el expositor inicie…</p>
+    <div class="spinner"></div>
+  </div>
+</div>
+
+<!-- QUESTION -->
+<div id="s-question" class="screen">
+  <div style="display:flex;justify-content:space-between;align-items:center;width:100%">
+    <span class="q-meta" id="qMeta"></span>
+    <div class="timer-wrap" id="timerWrap">
+      <svg width="76" height="76" viewBox="0 0 76 76">
+        <circle cx="38" cy="38" r="32" fill="none" stroke="#2C3E50" stroke-width="6"/>
+        <circle id="timerArc" cx="38" cy="38" r="32" fill="none" stroke="#0D9488"
+          stroke-width="6" stroke-dasharray="201.1" stroke-dashoffset="0" stroke-linecap="round"/>
+      </svg>
+      <div class="timer-num" id="timerNum">20</div>
+    </div>
+  </div>
+  <div class="progress"><div class="progress-fill" id="progFill" style="width:0%"></div></div>
+  <div class="q-box" id="qText"></div>
+  <div class="options" id="opts"></div>
+  <div class="feedback" id="feedback"></div>
+  <button class="btn btn-navy" id="nextBtn" style="display:none" onclick="nextQ()">Siguiente →</button>
+</div>
+
+<!-- ROUND RESULT -->
+<div id="s-result" class="screen">
+  <div id="resEmoji" style="font-size:3.5rem;text-align:center"></div>
+  <div class="pts-pop" id="resPts"></div>
+  <p class="sub" id="resMsg"></p>
+  <div class="card" style="text-align:center">
+    <p style="color:#475569;font-size:.85rem;margin-bottom:6px">Puntaje acumulado</p>
+    <div class="big teal" id="resTotalPts"></div>
+  </div>
+  <button class="btn btn-teal" id="btnNextResult" style="display:none" onclick="goNext()">Siguiente →</button>
+  <p class="sub" id="resWait" style="display:none">Esperando al expositor… <span class="spinner" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-left:8px"></span></p>
+</div>
+
+<!-- LEADERBOARD -->
+<div id="s-lb" class="screen">
+  <div style="font-size:1.6rem;font-weight:900">🏆 RESULTADOS FINALES</div>
+  <div id="lbRows" style="display:flex;flex-direction:column;gap:8px;width:100%"></div>
+  <button class="btn btn-teal" id="lbRestart" style="display:none" onclick="restartGame()">Jugar de nuevo</button>
+</div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, onValue, update, remove }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAtyGo1iPZPMrTYRNU6_fFB_AM8-a0-VYU",
+  authDomain: "kahoot-d7594.firebaseapp.com",
+  databaseURL: "https://kahoot-d7594-default-rtdb.firebaseio.com",
+  projectId: "kahoot-d7594",
+  storageBucket: "kahoot-d7594.firebasestorage.app",
+  messagingSenderId: "638833118626",
+  appId: "1:638833118626:web:18e90a90a4774d515eb6fb"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+
+// ─── PREGUNTAS ───────────────────────────────────
+const QUESTIONS = [
+  {
+    q: "¿Qué artículo constitucional reserva a los estados las facultades no concedidas a la Federación?",
+    opts: ["Art. 40 CPEUM","Art. 73 CPEUM","Art. 124 CPEUM","Art. 116 CPEUM"],
+    correct: 2
+  },
+  {
+    q: "¿Cuál es el plazo para interponer el Recurso de Inconformidad a nivel municipal?",
+    opts: ["5 días hábiles","30 días naturales","15 días hábiles","60 días hábiles"],
+    correct: 2
+  },
+  {
+    q: "El Juicio Contencioso Administrativo estatal se tramita ante:",
+    opts: ["La Suprema Corte","El TFJA","El Tribunal Estatal de Justicia Administrativa","El Ayuntamiento"],
+    correct: 2
+  },
+  {
+    q: "¿Qué tipo de amparo procede contra actos de autoridad que violen garantías, ante un Juzgado de Distrito?",
+    opts: ["Amparo Directo","Amparo Indirecto","Amparo en Revisión","Amparo Adhesivo"],
+    correct: 1
+  },
+  {
+    q: "Las facultades ejercidas al mismo tiempo por Federación, Estados y Municipios se llaman:",
+    opts: ["Facultades Residuales","Facultades Exclusivas","Facultades Concurrentes","Facultades Delegadas"],
+    correct: 2
+  }
+];
+
+const TOTAL_TIME = 20;
+const CIRC = 201.1;
+const GAME_REF = "expo14_kahoot";
+
+let isHost=false, myName="", myScore=0, current=0;
+let answered=false, timeLeft=TOTAL_TIME, timerInt=null, ptsThisQ=0;
+let unsubGame=null;
+
+// ─── UTILIDADES ──────────────────────────────────
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function gameRef(path=""){ return ref(db, GAME_REF + (path ? "/"+path : "")); }
+
+// ─── JOIN ────────────────────────────────────────
+window.joinGame = async function(){
+  const v = document.getElementById("nameIn").value.trim();
+  if(!v){ document.getElementById("nameIn").focus(); return; }
+  myName = v; myScore = 0;
+
+  const btn = document.getElementById("joinBtn");
+  btn.disabled = true; btn.textContent = "Conectando…";
+
+  // Registrar jugador
+  await set(gameRef("players/"+myName), { score: 0, joined: Date.now() });
+
+  document.getElementById("waitName").textContent = myName;
+  show("s-wait");
+
+  // Escuchar estado del juego
+  listenGame();
+};
+
+window.hostMode = function(){
+  isHost = true; myName = "HOST";
+  show("s-lobby");
+  listenPlayers();
+};
+
+// ─── LOBBY ───────────────────────────────────────
+function listenPlayers(){
+  onValue(gameRef("players"), snap => {
+    const data = snap.val() || {};
+    const names = Object.keys(data).filter(n => n !== "HOST");
+    const el = document.getElementById("lobbyPlayers");
+    el.innerHTML = names.length
+      ? names.map(n=>`<span class="player-chip">${n}</span>`).join("")
+      : `<p style="color:#475569;font-size:.9rem">Nadie aún…</p>`;
+  });
+}
+
+// ─── LISTEN GAME STATE (jugadores) ───────────────
+function listenGame(){
+  unsubGame = onValue(gameRef("state"), snap => {
+    const s = snap.val();
+    if(!s) return;
+    if(s.phase === "question" && s.q !== undefined){
+      if(s.q !== current || document.getElementById("s-question").classList.contains("active") === false){
+        showQuestion(s.q);
+      }
+    }
+    if(s.phase === "leaderboard"){
+      showLeaderboard(s.scores || {});
+    }
+  });
+}
+
+// ─── START ───────────────────────────────────────
+window.startGame = async function(){
+  current = 0; myScore = 0;
+  // Limpiar scores
+  const snap = await get(gameRef("players"));
+  const players = snap.val() || {};
+  const updates = {};
+  Object.keys(players).forEach(n => { updates[`players/${n}/score`] = 0; });
+  await update(gameRef(), updates);
+  await set(gameRef("state"), { phase:"question", q:0 });
+  showQuestion(0);
+};
+
+// ─── PREGUNTA ────────────────────────────────────
+function showQuestion(idx){
+  answered=false; timeLeft=TOTAL_TIME; current=idx;
+  const q = QUESTIONS[idx];
+
+  document.getElementById("qMeta").textContent = `Pregunta ${idx+1} / ${QUESTIONS.length}`;
+  document.getElementById("progFill").style.width = `${(idx/QUESTIONS.length)*100}%`;
+  document.getElementById("qText").textContent = q.q;
+  document.getElementById("feedback").className = "feedback";
+  document.getElementById("nextBtn").style.display = "none";
+
+  const icons = ["🔵","🔴","🟢","🟡"];
+  document.getElementById("opts").innerHTML = q.opts.map((o,i)=>
+    `<button class="opt c${i}" onclick="window.answer(${i})">${icons[i]} ${o}</button>`
+  ).join("");
+
+  tick();
+  clearInterval(timerInt);
+  timerInt = setInterval(()=>{
+    timeLeft--;
+    tick();
+    if(timeLeft <= 0){ clearInterval(timerInt); revealAnswer(-1); }
+  }, 1000);
+
+  show("s-question");
+}
+
+function tick(){
+  document.getElementById("timerNum").textContent = timeLeft;
+  document.getElementById("timerArc").style.strokeDashoffset = CIRC*(1-timeLeft/TOTAL_TIME);
+  document.getElementById("timerArc").style.stroke = timeLeft<=5?"#F96167":"#0D9488";
+  document.getElementById("timerWrap").className = "timer-wrap"+(timeLeft<=5?" urgent":"");
+}
+
+window.answer = function(idx){
+  if(answered) return;
+  answered=true; clearInterval(timerInt);
+  revealAnswer(idx);
+};
+
+async function revealAnswer(chosen){
+  const q = QUESTIONS[current];
+  document.querySelectorAll(".opt").forEach((b,i)=>{
+    b.disabled=true;
+    if(i===q.correct) b.classList.add("correct");
+    else if(i===chosen&&chosen!==q.correct) b.classList.add("wrong");
+  });
+
+  const ok = chosen===q.correct;
+  ptsThisQ = ok ? Math.max(100, Math.round(1000*timeLeft/TOTAL_TIME)) : 0;
+  myScore += ptsThisQ;
+
+  // Guardar score en Firebase
+  if(myName !== "HOST"){
+    await update(gameRef("players/"+myName), { score: myScore });
+  }
+
+  const fb = document.getElementById("feedback");
+  if(chosen===-1){ fb.textContent=`⏰ Tiempo. Era: "${q.opts[q.correct]}"`; fb.className="feedback show fb-fail"; }
+  else if(ok){     fb.textContent=`✅ ¡Correcto! +${ptsThisQ}`; fb.className="feedback show fb-ok"; }
+  else{            fb.textContent=`❌ Era: "${q.opts[q.correct]}"`; fb.className="feedback show fb-fail"; }
+
+  if(isHost){
+    const isLast = current >= QUESTIONS.length-1;
+    const btn = document.getElementById("nextBtn");
+    btn.style.display="block";
+    btn.textContent = isLast ? "Ver resultados 🏆" : "Siguiente →";
+  } else {
+    setTimeout(()=>showResult(ok), 2500);
+  }
+}
+
+function showResult(ok){
+  document.getElementById("resEmoji").textContent = ok?"🎉":"😬";
+  document.getElementById("resPts").textContent = ok?`+${ptsThisQ}`:"Sin puntos";
+  document.getElementById("resMsg").textContent = ok?"¡Correcto!":"Sigue intentando";
+  document.getElementById("resTotalPts").textContent = myScore+" pts";
+
+  if(isHost){
+    document.getElementById("btnNextResult").style.display="block";
+    document.getElementById("resWait").style.display="none";
+  } else {
+    document.getElementById("btnNextResult").style.display="none";
+    document.getElementById("resWait").style.display="block";
+    // Firebase listener ya maneja el avance
+  }
+  show("s-result");
+}
+
+window.goNext = function(){
+  if(current >= QUESTIONS.length-1) endGame();
+  else nextQ();
+};
+
+window.nextQ = async function(){
+  const next = current+1;
+  if(next >= QUESTIONS.length){ endGame(); return; }
+  await set(gameRef("state"), { phase:"question", q:next });
+  showQuestion(next);
+};
+
+async function endGame(){
+  // Leer scores finales
+  const snap = await get(gameRef("players"));
+  const players = snap.val() || {};
+  const scores = {};
+  Object.entries(players).forEach(([n,v])=>{ if(n!=="HOST") scores[n]=v.score||0; });
+  await set(gameRef("state"), { phase:"leaderboard", scores });
+  showLeaderboard(scores);
+}
+
+function showLeaderboard(scores){
+  const sorted = Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+  const medals = ["🥇","🥈","🥉"];
+  document.getElementById("lbRows").innerHTML = sorted.length
+    ? sorted.map(([name,pts],i)=>
+        `<div class="lb-row">
+          <div class="lb-rank">${medals[i]||(i+1)}</div>
+          <div class="lb-name">${name}</div>
+          <div class="lb-pts">${pts} pts</div>
+        </div>`).join("")
+    : `<div class="lb-row"><div class="lb-rank">🏆</div><div class="lb-name">Sin jugadores registrados</div><div class="lb-pts">—</div></div>`;
+
+  if(isHost) document.getElementById("lbRestart").style.display="block";
+  show("s-lb");
+}
+
+window.restartGame = async function(){
+  await remove(gameRef());
+  myScore=0; current=0; isHost=false;
+  document.getElementById("nameIn").value="";
+  document.getElementById("joinBtn").disabled=false;
+  document.getElementById("joinBtn").textContent="ENTRAR →";
+  show("s-join");
+};
+
+document.getElementById("nameIn").addEventListener("keydown",e=>{ if(e.key==="Enter") window.joinGame(); });
+</script>
+</body>
+</html>
